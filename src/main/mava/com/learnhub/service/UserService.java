@@ -6,28 +6,15 @@ import org.springframework.stereotype.Service;
 
 import java.util.*;
 
-/**
- * UserService — manages user registration, login and enrollments.
- * Replace HashMap with JPA entities + BCryptPasswordEncoder in production.
- */
 @Service
 public class UserService {
 
-    // userId → User
-    private final Map<String, User>             users       = new HashMap<>();
-    // email  → userId  (for login lookup)
-    private final Map<String, String>           emailIndex  = new HashMap<>();
-    // "userId:courseId" → Enrollment
-    private final Map<String, Enrollment>       enrollments = new HashMap<>();
+    private final Map<String, User>       users       = new HashMap<>();
+    private final Map<String, String>     emailIndex  = new HashMap<>();
+    private final Map<String, Enrollment> enrollments = new HashMap<>();
 
-    // -------------------------------------------------------
-    // Auth
-    // -------------------------------------------------------
-
-    /** Register a new student. Returns null if email already exists. */
     public User register(String name, String email, String password) {
         if (emailIndex.containsKey(email.toLowerCase())) return null;
-
         String id = UUID.randomUUID().toString();
         User u = new User(id, name, email, password);
         users.put(id, u);
@@ -35,7 +22,6 @@ public class UserService {
         return u;
     }
 
-    /** Login. Returns User if credentials match, else null. */
     public User login(String email, String password) {
         String userId = emailIndex.get(email.toLowerCase());
         if (userId == null) return null;
@@ -44,13 +30,7 @@ public class UserService {
         return null;
     }
 
-    public User getUserById(String id) {
-        return users.get(id);
-    }
-
-    // -------------------------------------------------------
-    // Enrollment
-    // -------------------------------------------------------
+    public User getUserById(String id) { return users.get(id); }
 
     private String enrollKey(String userId, String courseId) {
         return userId + ":" + courseId;
@@ -60,7 +40,6 @@ public class UserService {
         return enrollments.containsKey(enrollKey(userId, courseId));
     }
 
-    /** Enroll student in a course. Returns false if already enrolled. */
     public boolean enroll(String userId, String courseId, int totalLessons) {
         String key = enrollKey(userId, courseId);
         if (enrollments.containsKey(key)) return false;
@@ -68,12 +47,11 @@ public class UserService {
         return true;
     }
 
-    /** Mark a lesson complete and return updated enrollment. */
-    public Enrollment completeLesson(String userId, String courseId) {
+    // FIXED — now takes lessonId so each lesson tracked individually per user
+    public Enrollment completeLesson(String userId, String courseId, String lessonId) {
         Enrollment e = enrollments.get(enrollKey(userId, courseId));
-        if (e != null && e.getCompletedLessons() < e.getTotalLessons()) {
-            e.setCompletedLessons(e.getCompletedLessons() + 1);
-            if (e.isCompleted()) e.setCertificateIssued(true);
+        if (e != null) {
+            e.markLessonDone(lessonId);
         }
         return e;
     }
@@ -82,7 +60,10 @@ public class UserService {
         return enrollments.get(enrollKey(userId, courseId));
     }
 
-    /** All enrollments for a student */
+    public int getTotalStudents() { return users.size(); }
+    public int getTotalEnrollments() { return enrollments.size(); }
+    public Collection<User> getAllUsers() { return users.values(); }
+
     public List<Enrollment> getEnrollmentsForUser(String userId) {
         List<Enrollment> result = new ArrayList<>();
         for (Enrollment e : enrollments.values()) {

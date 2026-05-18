@@ -82,9 +82,9 @@
         <%-- CERTIFICATE DOWNLOAD --%>
         <div id="certSection" style="${enrollment.completed ? 'display:block' : 'display:none'}">
             <div class="cert-banner">
-                🎉 Congratulations! You've completed this course.
+                Congratulations! You have completed this course.
                 <button class="btn-cert" onclick="downloadCertificate('${course.title}', '${userName}')">
-                    ⬇ Download Certificate
+                    Download Certificate
                 </button>
             </div>
         </div>
@@ -106,8 +106,19 @@
                     </div>
                 </div>
                 <c:if test="${enrolled}">
-                <button class="btn-lesson-done" data-index="${st.index}"
-                        onclick="completeLesson(this)">✓ Done</button>
+                    <%-- FIX: check per-user completion from server, not localStorage --%>
+                    <c:choose>
+                        <c:when test="${completedLessonIds.contains(lesson.id)}">
+                            <button class="btn-lesson-done done"
+                                    data-lesson-id="${lesson.id}"
+                                    disabled>&#10003; Completed</button>
+                        </c:when>
+                        <c:otherwise>
+                            <button class="btn-lesson-done"
+                                    data-lesson-id="${lesson.id}"
+                                    onclick="completeLesson(this)">&#10003; Done</button>
+                        </c:otherwise>
+                    </c:choose>
                 </c:if>
             </div>
             </c:forEach>
@@ -119,12 +130,14 @@
         <div class="sidebar-card">
             <div class="sidebar-thumb" data-cat="${course.category}"></div>
             <div class="sidebar-body">
-                <div class="sidebar-price ${course.free ? 'free' : ''}">${course.free ? 'Free' : '$'.concat(String.valueOf(course.price))}</div>
+                <div class="sidebar-price ${course.free ? 'free' : ''}">
+                    ${course.free ? 'Free' : '$'.concat(String.valueOf(course.price))}
+                </div>
 
                 <c:choose>
                     <c:when test="${enrolled}">
                         <a href="${pageContext.request.contextPath}/dashboard" class="btn-enrolled">
-                            ✓ Enrolled — Go to Dashboard
+                            &#10003; Enrolled — Go to Dashboard
                         </a>
                     </c:when>
                     <c:otherwise>
@@ -135,11 +148,11 @@
                 </c:choose>
 
                 <ul class="sidebar-facts">
-                    <li>📚 ${course.totalLessons} lessons</li>
-                    <li>⏱ ${course.duration} total</li>
-                    <li>📶 ${course.level}</li>
-                    <li>🌐 Online & self-paced</li>
-                    <li>🏅 Certificate on completion</li>
+                    <li>&#128218; ${course.totalLessons} lessons</li>
+                    <li>&#9201; ${course.duration} total</li>
+                    <li>&#128310; ${course.level}</li>
+                    <li>&#127760; Online &amp; self-paced</li>
+                    <li>&#127885; Certificate on completion</li>
                 </ul>
             </div>
         </div>
@@ -147,39 +160,44 @@
 </div>
 
 <footer class="footer">
-    <p>© 2024 LearnHub · All rights reserved</p>
+    <p>&#169; 2024 LearnHub · All rights reserved</p>
 </footer>
 
 <script>
-const CTX  = '${pageContext.request.contextPath}';
-const CID  = '${course.id}';
+const CTX   = '${pageContext.request.contextPath}';
+const CID   = '${course.id}';
 const TOTAL = ${course.totalLessons};
-let completed = ${enrolled ? enrollment.completedLessons : 0};
 
 function completeLesson(btn) {
     if (btn.classList.contains('done')) return;
     btn.disabled = true;
 
-    fetch(CTX + '/complete-lesson/' + CID, { method: 'POST' })
+    // FIX: send both courseId AND lessonId to server
+    const lessonId = btn.getAttribute('data-lesson-id');
+
+    fetch(CTX + '/complete-lesson/' + CID + '/' + lessonId, { method: 'POST' })
         .then(r => r.json())
         .then(data => {
+            // Mark this button as done
             btn.classList.add('done');
-            btn.textContent = '✓ Completed';
-            completed = data.completedLessons;
+            btn.textContent = '\u2713 Completed';
 
             // Update progress bar
             document.getElementById('progressBar').style.width  = data.progress + '%';
             document.getElementById('progressPct').textContent  = data.progress + '%';
-            document.getElementById('progressText').textContent = data.completedLessons + '/' + data.totalLessons + ' lessons';
+            document.getElementById('progressText').textContent =
+                data.completedLessons + '/' + data.totalLessons + ' lessons';
 
             if (data.completed) {
                 document.getElementById('certSection').style.display = 'block';
             }
+        })
+        .catch(() => {
+            btn.disabled = false;
         });
 }
 
 function downloadCertificate(courseTitle, studentName) {
-    // Dynamically import jsPDF from CDN and generate the certificate
     const script = document.createElement('script');
     script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
     script.onload = () => {
@@ -189,46 +207,38 @@ function downloadCertificate(courseTitle, studentName) {
         const W = doc.internal.pageSize.getWidth();
         const H = doc.internal.pageSize.getHeight();
 
-        // Background gradient effect (filled rect)
         doc.setFillColor(10, 15, 30);
         doc.rect(0, 0, W, H, 'F');
 
-        // Gold border
         doc.setDrawColor(212, 175, 55);
         doc.setLineWidth(3);
         doc.rect(8, 8, W - 16, H - 16);
         doc.setLineWidth(0.8);
         doc.rect(12, 12, W - 24, H - 24);
 
-        // Header
         doc.setTextColor(212, 175, 55);
         doc.setFontSize(11);
         doc.setFont('helvetica', 'bold');
         doc.text('L E A R N H U B', W / 2, 30, { align: 'center' });
 
-        // Title
         doc.setFontSize(28);
         doc.setTextColor(255, 255, 255);
         doc.text('Certificate of Completion', W / 2, 52, { align: 'center' });
 
-        // Divider
         doc.setDrawColor(212, 175, 55);
         doc.setLineWidth(0.5);
         doc.line(40, 58, W - 40, 58);
 
-        // Body text
         doc.setFontSize(13);
         doc.setTextColor(180, 180, 180);
         doc.setFont('helvetica', 'normal');
         doc.text('This is to certify that', W / 2, 72, { align: 'center' });
 
-        // Student name
         doc.setFontSize(32);
         doc.setTextColor(212, 175, 55);
         doc.setFont('helvetica', 'bold');
         doc.text(studentName, W / 2, 90, { align: 'center' });
 
-        // Course
         doc.setFontSize(13);
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(180, 180, 180);
@@ -239,14 +249,13 @@ function downloadCertificate(courseTitle, studentName) {
         doc.setFont('helvetica', 'bold');
         doc.text(courseTitle, W / 2, 118, { align: 'center' });
 
-        // Date
         doc.setFontSize(11);
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(140, 140, 140);
-        const now = new Date().toLocaleDateString('en-IN', { year:'numeric', month:'long', day:'numeric' });
+        const now = new Date().toLocaleDateString('en-IN',
+            { year:'numeric', month:'long', day:'numeric' });
         doc.text('Issued on ' + now, W / 2, 135, { align: 'center' });
 
-        // Signature line
         doc.setDrawColor(212, 175, 55);
         doc.line(W/2 - 40, 165, W/2 + 40, 165);
         doc.setFontSize(10);

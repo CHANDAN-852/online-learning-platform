@@ -60,6 +60,17 @@ public class CourseService {
             .collect(Collectors.toList());
     }
 
+
+    // -------------------------------------------------------
+    // Admin CRUD (called by AdminService)
+    // -------------------------------------------------------
+
+    /** Insert or update a course (upsert). */
+    public void saveCourse(Course c) { courseDb.put(c.getId(), c); }
+
+    /** Remove a course. Returns true if it existed. */
+    public boolean removeCourse(String id) { return courseDb.remove(id) != null; }
+
     // -------------------------------------------------------
     // Seed data
     // -------------------------------------------------------

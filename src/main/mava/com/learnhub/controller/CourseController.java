@@ -14,24 +14,16 @@ import javax.servlet.http.HttpSession;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * CourseController — home page, course listing, course detail, enroll, complete lesson.
- */
 @Controller
 public class CourseController {
 
     @Autowired private CourseService courseService;
     @Autowired private UserService   userService;
 
-    // -------------------------------------------------------
-    // Home — course catalogue
-    // -------------------------------------------------------
-
     @GetMapping("/home")
     public String home(@RequestParam(required = false) String q,
                        @RequestParam(required = false) String category,
                        Model model, HttpSession session) {
-
         requireLogin(session);
 
         List<Course> courses;
@@ -48,12 +40,8 @@ public class CourseController {
         model.addAttribute("query",      q);
         model.addAttribute("category",   category);
         addUserAttrs(model, session);
-        return "home";             // → /WEB-INF/views/home.jsp
+        return "home";
     }
-
-    // -------------------------------------------------------
-    // Course detail
-    // -------------------------------------------------------
 
     @GetMapping("/course/{id}")
     public String courseDetail(@PathVariable String id,
@@ -68,16 +56,18 @@ public class CourseController {
         boolean enrolled = userService.isEnrolled(userId, id);
         Enrollment enrollment = enrolled ? userService.getEnrollment(userId, id) : null;
 
-        model.addAttribute("course",     course);
-        model.addAttribute("enrolled",   enrolled);
-        model.addAttribute("enrollment", enrollment);
-        addUserAttrs(model, session);
-        return "course-detail";    // → /WEB-INF/views/course-detail.jsp
-    }
+        // FIXED — pass this user's completed lesson IDs to JSP
+        java.util.Set<String> completedLessonIds = (enrollment != null)
+            ? enrollment.getCompletedLessonIds()
+            : new java.util.HashSet<>();
 
-    // -------------------------------------------------------
-    // Enroll
-    // -------------------------------------------------------
+        model.addAttribute("course",            course);
+        model.addAttribute("enrolled",          enrolled);
+        model.addAttribute("enrollment",        enrollment);
+        model.addAttribute("completedLessonIds", completedLessonIds);
+        addUserAttrs(model, session);
+        return "course-detail";
+    }
 
     @PostMapping("/enroll/{courseId}")
     public String enroll(@PathVariable String courseId,
@@ -99,17 +89,17 @@ public class CourseController {
         return "redirect:/course/" + courseId;
     }
 
-    // -------------------------------------------------------
-    // Complete a lesson (AJAX-friendly; also works as form POST)
-    // -------------------------------------------------------
-
-    @PostMapping("/complete-lesson/{courseId}")
+    // FIXED — now receives lessonId and courseId separately
+    @PostMapping("/complete-lesson/{courseId}/{lessonId}")
     @ResponseBody
-    public String completeLesson(@PathVariable String courseId, HttpSession session) {
+    public String completeLesson(@PathVariable String courseId,
+                                 @PathVariable String lessonId,
+                                 HttpSession session) {
         String userId = (String) session.getAttribute("userId");
         if (userId == null) return "{\"error\":\"not logged in\"}";
 
-        Enrollment e = userService.completeLesson(userId, courseId);
+        // FIXED — passes lessonId so exact lesson tracked per user
+        Enrollment e = userService.completeLesson(userId, courseId, lessonId);
         if (e == null) return "{\"error\":\"not enrolled\"}";
 
         return String.format(
@@ -118,10 +108,6 @@ public class CourseController {
             e.getProgressPercent(), e.isCompleted(), e.isCertificateIssued()
         );
     }
-
-    // -------------------------------------------------------
-    // Dashboard
-    // -------------------------------------------------------
 
     @GetMapping("/dashboard")
     public String dashboard(@RequestParam(required = false) String q,
@@ -132,15 +118,13 @@ public class CourseController {
         String userId = (String) session.getAttribute("userId");
         List<Enrollment> enrollments = userService.getEnrollmentsForUser(userId);
 
-        // Attach course objects to each enrollment for the view
         List<CourseEnrollmentPair> pairs = new java.util.ArrayList<>();
         for (Enrollment e : enrollments) {
             courseService.getCourseById(e.getCourseId()).ifPresent(c -> {
-                // Filter logic — applied server-side
                 boolean matchesSearch = (q == null || q.isBlank()
                     || c.getTitle().toLowerCase().contains(q.toLowerCase()));
                 boolean matchesFilter = true;
-                if ("completed".equalsIgnoreCase(filter)) matchesFilter = e.isCompleted();
+                if ("completed".equalsIgnoreCase(filter))   matchesFilter = e.isCompleted();
                 if ("in-progress".equalsIgnoreCase(filter)) matchesFilter = !e.isCompleted();
                 if (matchesSearch && matchesFilter) pairs.add(new CourseEnrollmentPair(c, e));
             });
@@ -151,18 +135,12 @@ public class CourseController {
         model.addAttribute("filter", filter);
         model.addAttribute("total",  enrollments.size());
         addUserAttrs(model, session);
-        return "dashboard";        // → /WEB-INF/views/dashboard.jsp
+        return "dashboard";
     }
 
-    // -------------------------------------------------------
-    // Helpers
-    // -------------------------------------------------------
-
     private void requireLogin(HttpSession session) {
-        if (session.getAttribute("userId") == null) {
+        if (session.getAttribute("userId") == null)
             throw new RuntimeException("Not logged in");
-            // In production use a HandlerInterceptor / Spring Security
-        }
     }
 
     private void addUserAttrs(Model model, HttpSession session) {
@@ -170,18 +148,16 @@ public class CourseController {
         model.addAttribute("userInitials", session.getAttribute("userInitials"));
     }
 
-    // Inner DTO for the dashboard view
     public static class CourseEnrollmentPair {
         public final Course     course;
         public final Enrollment enrollment;
 
         public CourseEnrollmentPair(Course c, Enrollment e) {
-            this.course = c;
+            this.course     = c;
             this.enrollment = e;
         }
 
-        // ADD THESE TWO:
-        public Course getCourse() { return course; }
+        public Course getCourse()         { return course; }
         public Enrollment getEnrollment() { return enrollment; }
     }
-    }
+}

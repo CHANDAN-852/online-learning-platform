@@ -1,32 +1,31 @@
 package com.learnhub.model;
 
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 
-/**
- * Enrollment tracks a student's enrollment in a course
- * and their lesson-completion progress.
- */
 public class Enrollment {
 
-    private String     userId;
-    private String     courseId;
-    private LocalDate  enrolledDate;
-    private int        completedLessons;   // count of lessons marked done
-    private int        totalLessons;
-    private boolean    certificateIssued;
+    private String    userId;
+    private String    courseId;
+    private LocalDate enrolledDate;
+    private int       completedLessons;
+    private int       totalLessons;
+    private boolean   certificateIssued;
+    private Set<String> completedLessonIds = new HashSet<>();
 
     public Enrollment() {}
 
     public Enrollment(String userId, String courseId, int totalLessons) {
-        this.userId           = userId;
-        this.courseId         = courseId;
-        this.enrolledDate     = LocalDate.now();
-        this.completedLessons = 0;
-        this.totalLessons     = totalLessons;
-        this.certificateIssued = false;
+        this.userId             = userId;
+        this.courseId           = courseId;
+        this.enrolledDate       = LocalDate.now();
+        this.completedLessons   = 0;
+        this.totalLessons       = totalLessons;
+        this.certificateIssued  = false;
+        this.completedLessonIds = new HashSet<>();
     }
 
-    /** Returns progress 0-100 */
     public int getProgressPercent() {
         if (totalLessons == 0) return 0;
         return (int) Math.round((completedLessons * 100.0) / totalLessons);
@@ -36,7 +35,24 @@ public class Enrollment {
         return completedLessons >= totalLessons;
     }
 
-    // --- Getters & Setters ---
+    // Mark a specific lesson done — only counts once per lesson
+    public void markLessonDone(String lessonId) {
+        if (completedLessonIds.add(lessonId)) {
+            completedLessons = completedLessonIds.size();
+            if (isCompleted()) certificateIssued = true;
+        }
+    }
+
+    // Check if a specific lesson is done for THIS user
+    public boolean isLessonDone(String lessonId) {
+        return completedLessonIds.contains(lessonId);
+    }
+
+    public Set<String> getCompletedLessonIds() {
+        return completedLessonIds;
+    }
+
+    // Getters & Setters
     public String getUserId() { return userId; }
     public void setUserId(String userId) { this.userId = userId; }
 
