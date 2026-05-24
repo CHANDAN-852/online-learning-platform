@@ -41,7 +41,24 @@
         </form>
     </div>
 </section>
-
+<%-- ===== DEMO VIDEO SECTION ===== --%>
+<section class="video-section">
+    <div class="container">
+        <div class="video-header">
+            <h2>See LearnHub in Action</h2>
+            <p>Watch how students browse, enroll and track their learning progress</p>
+        </div>
+        <div class="video-wrapper">
+            <iframe
+                src="https://www.youtube.com/embed/Sg4GMVMdOPo?si=T3PWRla_jQoMj2_G"
+                title="LearnHub Demo Video"
+                frameborder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen>
+            </iframe>
+        </div>
+    </div>
+</section>
 <%-- ===== FILTERS ===== --%>
 <div class="container">
     <div class="filter-bar">
